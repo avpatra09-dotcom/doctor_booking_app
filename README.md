@@ -10,10 +10,25 @@ Next.js + Supabase, deployed on Vercel. Project rules are in `CLAUDE.md`.
    Never commit `.env.local`.
 3. `npm install`, then `npm run dev` and open http://localhost:3000.
 
+## Staff queue (`/staff`)
+
+Staff sign in with an emailed link and see today's bookings, marking each Arrived / Done / No-show.
+
+1. In SQL Editor, run `supabase/migrations/0002_staff_queue.sql`.
+2. Add `SUPABASE_PUBLISHABLE_KEY` to `.env.local`.
+3. Authentication → URL Configuration: set Site URL, and add `<site>/staff/auth/callback` to Redirect URLs
+   (for local dev: `http://localhost:3000/staff/auth/callback`).
+4. For each staff member: Authentication → Users → Add user (auto-confirm), then
+   `insert into public.staff (email) values ('their@email');`
+
+Access is enforced by Row Level Security: only emails in `staff` can read bookings, and they can change only
+the status columns.
+
 ## Checks
 
 - `npm test`: slot/date rules (Vitest).
 - `npm run race-test`: fires 10 bookings at the same slot at once. Exactly 1 must succeed.
+- `npm run staff-access-test`: proves non-staff can't read bookings and staff can change only status.
 - `npm run build`: production build.
 
 ## How double booking is prevented
@@ -23,5 +38,6 @@ slot (error `23505`) no matter how the request arrives, and the app shows "someo
 
 ## Deploy (Vercel)
 
-Import the GitHub repo in Vercel, then add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` under
-Settings → Environment Variables.
+Import the GitHub repo in Vercel, then add `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and
+`SUPABASE_PUBLISHABLE_KEY` under Settings → Environment Variables. Add the Vercel URL's
+`/staff/auth/callback` to Supabase's Redirect URLs.
