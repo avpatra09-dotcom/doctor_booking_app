@@ -1,6 +1,7 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { io } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export function sessionEnv() {
@@ -23,6 +24,9 @@ export async function getSessionSupabase(): Promise<SupabaseClient> {
   // Read cookies first: it marks this as per-request work, so nothing here
   // runs at build time (where env vars may be absent).
   const cookieStore = await cookies();
+  // Supabase reads the clock (Date.now) as soon as the client starts, to check
+  // the session's expiry. io() tells Next.js that's per-request work.
+  await io();
   const { url, key } = sessionEnv();
   return createServerClient(url, key, {
     cookies: {

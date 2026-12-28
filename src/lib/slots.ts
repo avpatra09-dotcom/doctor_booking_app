@@ -165,6 +165,32 @@ export function formatTime(time: string): string {
   return `${h12}:${m} ${suffix}`;
 }
 
+/** Split slot times into morning (before 12:00) and afternoon. */
+export function groupSlots(times: string[]): { morning: string[]; afternoon: string[] } {
+  return {
+    morning: times.filter((t) => toMinutes(t.slice(0, 5)) < 12 * 60),
+    afternoon: times.filter((t) => toMinutes(t.slice(0, 5)) >= 12 * 60),
+  };
+}
+
+/** Parts for a day card: { weekday: "Tue", day: "29", month: "Dec" } */
+export function dayParts(date: string): { weekday: string; day: string; month: string } {
+  const d = toUtcDate(date);
+  const fmt = (o: Intl.DateTimeFormatOptions) =>
+    d.toLocaleDateString("en-IN", { ...o, timeZone: "UTC" });
+  return { weekday: fmt({ weekday: "short" }), day: String(d.getUTCDate()), month: fmt({ month: "short" }) };
+}
+
+/** Current clinic clock time as "10:42 am". */
+export function formatClockInClinic(now: Date): string {
+  return formatTime(fromMinutes(minutesNowInClinic(now)));
+}
+
+/** Short booking reference shown to patients, e.g. "#7F3A". */
+export function bookingRef(id: string): string {
+  return `#${id.replace(/-/g, "").slice(0, 4).toUpperCase()}`;
+}
+
 /** Strip spaces, dashes, dots and brackets so "+91 98765-43210" -> "+919876543210". */
 export function normalizePhone(raw: string): string {
   return raw.replace(/[\s\-().]/g, "");

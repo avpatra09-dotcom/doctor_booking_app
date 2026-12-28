@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   allSlots,
+  bookingRef,
   checkDate,
+  dayParts,
+  formatClockInClinic,
+  groupSlots,
   formatTime,
   freeSlots,
   isSlotInPast,
@@ -94,6 +98,27 @@ describe("phone", () => {
     expect(isValidPhone("9876543210")).toBe(true);
     expect(isValidPhone("12345")).toBe(false);
     expect(isValidPhone("98765abcde")).toBe(false);
+  });
+});
+
+describe("groupSlots", () => {
+  it("splits at noon", () => {
+    const g = groupSlots(allSlots());
+    expect(g.morning).toHaveLength(12); // 09:00 ... 11:45
+    expect(g.afternoon).toHaveLength(20); // 12:00 ... 16:45
+    expect(g.afternoon[0]).toBe("12:00");
+  });
+});
+
+describe("dayParts / bookingRef / formatClockInClinic", () => {
+  it("formats a day card", () => {
+    expect(dayParts("2026-12-29")).toEqual({ weekday: "Tue", day: "29", month: "Dec" });
+  });
+  it("makes a short reference", () => {
+    expect(bookingRef("be3bdbb5-40df-4528-9f31-2d1377d69747")).toBe("#BE3B");
+  });
+  it("shows clinic clock time", () => {
+    expect(formatClockInClinic(SAT_1020_IST)).toBe("10:20 am");
   });
 });
 

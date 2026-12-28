@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { io } from "next/cache";
 import { getSupabase } from "@/lib/supabase-server";
+import { Steps } from "@/components/steps";
+import { CalendarIcon, ClockIcon } from "@/components/icons";
 import {
   checkDate,
   formatDateLong,
@@ -11,9 +13,12 @@ import {
 } from "@/lib/slots";
 import { BookingForm } from "./booking-form";
 
+export const metadata = { title: "Your details" };
+
 export default function BookPage({ searchParams }: PageProps<"/book">) {
   return (
     <>
+      <Steps current={2} />
       <h1 className="text-3xl font-bold">Your details</h1>
       <Suspense fallback={<p className="mt-4 text-slate-700">Loading…</p>}>
         <BookContent searchParams={searchParams} />
@@ -48,9 +53,23 @@ async function BookContent({ searchParams }: Pick<PageProps<"/book">, "searchPar
 
   return (
     <>
-      <div className="mt-4 rounded-xl bg-white p-4 ring-1 ring-slate-200">
-        <p className="text-slate-700">{formatDateLong(date)}</p>
-        <p className="text-2xl font-bold">{formatTime(time)}</p>
+      <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+        <div className="space-y-1">
+          <p className="flex items-center gap-2 text-slate-700">
+            <CalendarIcon className="h-5 w-5 text-blue-700" />
+            {formatDateLong(date)}
+          </p>
+          <p className="flex items-center gap-2 text-2xl font-bold">
+            <ClockIcon className="h-5 w-5 text-blue-700" />
+            {formatTime(time)}
+          </p>
+        </div>
+        <Link
+          href={`/?date=${date}`}
+          className="flex min-h-12 min-w-12 items-center justify-center rounded-xl px-3 font-semibold text-blue-800 underline active:bg-slate-100"
+        >
+          Change
+        </Link>
       </div>
       <BookingForm date={date} time={time} />
     </>
@@ -59,7 +78,7 @@ async function BookContent({ searchParams }: Pick<PageProps<"/book">, "searchPar
 
 function Unavailable({ date, message }: { date: string; message: string }) {
   return (
-    <div role="alert" className="mt-6 rounded-xl bg-amber-50 p-4 text-amber-900 ring-1 ring-amber-300">
+    <div role="alert" className="mt-6 rounded-2xl bg-amber-50 p-4 text-amber-900 ring-1 ring-amber-300">
       <p className="font-semibold">{message}</p>
       <Link
         href={date ? `/?date=${encodeURIComponent(date)}` : "/"}

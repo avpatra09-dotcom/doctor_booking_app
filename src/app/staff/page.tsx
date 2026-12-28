@@ -3,7 +3,14 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { io } from "next/cache";
 import { checkStaff, getSessionSupabase } from "@/lib/supabase-session";
-import { formatDateLong, formatTime, todayInClinic } from "@/lib/slots";
+import {
+  formatClockInClinic,
+  formatDateLong,
+  formatTime,
+  isSlotInPast,
+  todayInClinic,
+} from "@/lib/slots";
+import { LogOutIcon, PhoneIcon } from "@/components/icons";
 import { setStatus, signOut } from "./actions";
 import { AutoRefresh } from "./auto-refresh";
 
@@ -12,18 +19,29 @@ export const metadata: Metadata = { title: "Today's queue", robots: { index: fal
 type Status = "booked" | "arrived" | "done" | "no_show";
 type Row = { id: string; slot_time: string; patient_name: string; phone: string; status: Status };
 
-const STATUS_LABEL: Record<Status, string> = {
+const LABEL: Record<Status, string> = {
   booked: "Booked",
   arrived: "Arrived",
   done: "Done",
   no_show: "No-show",
 };
 
-const STATUS_BADGE: Record<Status, string> = {
-  booked: "bg-slate-100 text-slate-800 ring-slate-300",
+// One colour per status, used for chips, badges and active buttons.
+const CHIP: Record<Status, string> = {
+  booked: "bg-slate-100 text-slate-900 ring-slate-300",
   arrived: "bg-blue-50 text-blue-900 ring-blue-300",
   done: "bg-green-50 text-green-900 ring-green-300",
   no_show: "bg-red-50 text-red-900 ring-red-300",
+};
+const ACTIVE_BUTTON: Record<Exclude<Status, "booked">, string> = {
+  arrived: "border-blue-700 bg-blue-700 text-white",
+  done: "border-green-700 bg-green-700 text-white",
+  no_show: "border-red-700 bg-red-700 text-white",
+};
+const IDLE_BUTTON: Record<Exclude<Status, "booked">, string> = {
+  arrived: "border-blue-300 bg-white text-blue-900 active:bg-blue-50",
+  done: "border-green-300 bg-white text-green-900 active:bg-green-50",
+  no_show: "border-red-300 bg-white text-red-900 active:bg-red-50",
 };
 
 export default function StaffPage() {
@@ -40,19 +58,20 @@ async function Queue() {
   if (who.status === "signed-out") redirect("/staff/login");
   if (who.status === "not-staff") {
     return (
-      <div role="alert" className="rounded-xl bg-amber-50 p-5 text-amber-900 ring-1 ring-amber-300">
+      <div role="alert" className="rounded-2xl bg-amber-50 p-5 text-amber-900 ring-1 ring-amber-300">
         <h1 className="text-2xl font-bold">Not on the staff list</h1>
         <p className="mt-2">
           You&apos;re signed in as {who.email}, but this email isn&apos;t on the staff list. Ask the
           clinic admin to add it.
         </p>
-        <SignOutButton />
+        <SignOutButton wide />
       </div>
     );
   }
 
   await io();
-  const today = todayInClinic(new Date());
+  const now = new Date();
+  const today = todayInClinic(now);
 
   // Runs as the signed-in staff member; Row Level Security allows it.
   const { data, error } = await supabase
@@ -64,101 +83,125 @@ async function Queue() {
   const rows = data as Row[];
 
   const count = (s: Status) => rows.filter((r) => r.status === s).length;
+  // Next patient: first booking still "Booked" whose time hasn't passed.
+  const nextId = rows.find((r) => r.status === "booked" && !isSlotInPast(today, r.slot_time.slice(0, 5), now))?.id;
 
   return (
     <>
       <AutoRefresh seconds={30} />
-      <header>
-        <h1 className="text-3xl font-bold">Today&apos;s queue</h1>
-        <p className="mt-1 text-slate-700">{formatDateLong(today)}</p>
-        <p className="mt-3 rounded-xl bg-white p-3 font-semibold ring-1 ring-slate-200">
-          {rows.length} booked · {count("arrived")} arrived · {count("done")} done ·{" "}
-          {count("no_show")} no-show
-        </p>
+
+      {/* Pinned header: stays visible while scrolling the list. */}
+      <header className="sticky top-0 z-10 -mx-4 border-b border-slate-200 bg-slate-50/95 px-4 pt-2 pb-3 backdrop-blur">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold">Today&apos;s queue</h1>
+            <p className="text-base text-slate-700">
+              {formatDateLong(today)} · Updated {formatClockInClinic(now)}
+            </p>
+          </div>
+          <SignOutButton />
+        </div>
+        <ul className="mt-2 flex flex-wrap gap-2" aria-label="Summary">
+          <Chip status="booked" label={`${rows.length} total`} />
+          <Chip status="arrived" label={`${count("arrived")} arrived`} />
+          <Chip status="done" label={`${count("done")} done`} />
+          <Chip status="no_show" label={`${count("no_show")} no-show`} />
+        </ul>
       </header>
 
       {rows.length === 0 ? (
-        <p className="mt-6 rounded-xl bg-white p-5 text-slate-700 ring-1 ring-slate-200">
+        <p className="mt-6 rounded-2xl bg-white p-5 text-slate-700 ring-1 ring-slate-200">
           No bookings today yet. New bookings appear here automatically.
         </p>
       ) : (
-        <ol className="mt-6 space-y-4">
-          {rows.map((r) => (
-            <li key={r.id} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-2xl font-bold">{formatTime(r.slot_time)}</p>
-                  <p className="text-xl">{r.patient_name}</p>
-                  <a
-                    href={`tel:${r.phone}`}
-                    className="mt-1 inline-flex min-h-12 items-center text-lg font-semibold text-blue-800 underline"
-                  >
-                    {r.phone}
-                  </a>
-                </div>
-                <span
-                  className={`shrink-0 rounded-full px-3 py-1 text-base font-semibold ring-1 ${STATUS_BADGE[r.status]}`}
-                >
-                  {STATUS_LABEL[r.status]}
-                </span>
-              </div>
-
-              <form action={setStatus} className="mt-3 grid grid-cols-3 gap-2">
-                <input type="hidden" name="id" value={r.id} />
-                <StatusButton status="arrived" current={r.status} />
-                <StatusButton status="done" current={r.status} />
-                <StatusButton status="no_show" current={r.status} />
-                {r.status !== "booked" && (
-                  <button
-                    type="submit"
-                    name="status"
-                    value="booked"
-                    className="col-span-3 min-h-12 rounded-xl text-base font-semibold text-slate-700 underline active:bg-slate-100"
-                  >
-                    Undo (back to Booked)
-                  </button>
+        <ol className="mt-4 space-y-3">
+          {rows.map((r) => {
+            const isNext = r.id === nextId;
+            const missed = r.status === "booked" && isSlotInPast(today, r.slot_time.slice(0, 5), now);
+            return (
+              <li
+                key={r.id}
+                className={`rounded-2xl bg-white p-3 ${
+                  isNext ? "ring-4 ring-blue-600" : "ring-1 ring-slate-200"
+                } ${missed ? "opacity-70" : ""}`}
+              >
+                {isNext && (
+                  <p className="mb-1 inline-block rounded-full bg-blue-700 px-3 py-0.5 text-base font-semibold text-white">
+                    Next patient
+                  </p>
                 )}
-              </form>
-            </li>
-          ))}
+                <div className="flex items-center justify-between gap-2">
+                  <p className="min-w-0 text-lg">
+                    <span className="font-bold">{formatTime(r.slot_time)}</span>
+                    <span className="mx-2 text-slate-400">·</span>
+                    <span className="font-semibold break-words">{r.patient_name}</span>
+                  </p>
+                  <span className={`shrink-0 rounded-full px-3 py-0.5 text-base font-semibold ring-1 ${CHIP[r.status]}`}>
+                    {missed ? "Not marked" : LABEL[r.status]}
+                  </span>
+                </div>
+                <a
+                  href={`tel:${r.phone}`}
+                  className="inline-flex min-h-12 items-center gap-2 text-lg font-semibold text-blue-800"
+                >
+                  <PhoneIcon className="h-5 w-5" />
+                  {r.phone}
+                </a>
+
+                <form action={setStatus} className="mt-1 grid grid-cols-3 gap-2">
+                  <input type="hidden" name="id" value={r.id} />
+                  {(["arrived", "done", "no_show"] as const).map((s) => (
+                    <button
+                      key={s}
+                      type="submit"
+                      name="status"
+                      value={s}
+                      aria-pressed={r.status === s}
+                      className={`min-h-12 rounded-xl border-2 px-1 text-base font-semibold ${
+                        r.status === s ? ACTIVE_BUTTON[s] : IDLE_BUTTON[s]
+                      }`}
+                    >
+                      {LABEL[s]}
+                    </button>
+                  ))}
+                  {r.status !== "booked" && (
+                    <button
+                      type="submit"
+                      name="status"
+                      value="booked"
+                      className="col-span-3 min-h-12 rounded-xl text-base font-semibold text-slate-700 underline active:bg-slate-100"
+                    >
+                      Undo (back to Booked)
+                    </button>
+                  )}
+                </form>
+              </li>
+            );
+          })}
         </ol>
       )}
 
-      <footer className="mt-8 text-slate-700">
-        <p>Signed in as {who.email}</p>
-        <SignOutButton />
-      </footer>
+      <p className="mt-8 text-base text-slate-600">Signed in as {who.email}</p>
     </>
   );
 }
 
-function StatusButton({ status, current }: { status: Status; current: Status }) {
-  const active = status === current;
-  return (
-    <button
-      type="submit"
-      name="status"
-      value={status}
-      aria-pressed={active}
-      className={`min-h-14 rounded-xl border-2 px-1 text-base font-semibold ${
-        active
-          ? "border-slate-900 bg-slate-900 text-white"
-          : "border-slate-300 bg-white text-slate-900 active:bg-slate-100"
-      }`}
-    >
-      {STATUS_LABEL[status]}
-    </button>
-  );
+function Chip({ status, label }: { status: Status; label: string }) {
+  return <li className={`rounded-full px-3 py-1 text-base font-semibold ring-1 ${CHIP[status]}`}>{label}</li>;
 }
 
-function SignOutButton() {
+function SignOutButton({ wide = false }: { wide?: boolean }) {
   return (
-    <form action={signOut} className="mt-3">
+    <form action={signOut} className={wide ? "mt-4" : ""}>
       <button
         type="submit"
-        className="flex min-h-14 w-full items-center justify-center rounded-xl border-2 border-slate-300 bg-white px-4 text-lg font-semibold text-slate-900 active:bg-slate-100"
+        aria-label="Sign out"
+        className={`flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-xl border-2 border-slate-300 bg-white px-3 font-semibold text-slate-900 active:bg-slate-100 ${
+          wide ? "w-full text-lg" : ""
+        }`}
       >
-        Sign out
+        <LogOutIcon className="h-5 w-5" />
+        {wide && "Sign out"}
       </button>
     </form>
   );
