@@ -213,6 +213,12 @@ async function Queue({ searchParams }: Pick<PageProps<"/staff">, "searchParams">
       )}
 
       <p className="mt-8 text-base text-slate-600">Signed in as {who.email}</p>
+      <Link
+        href="/staff/set-password"
+        className="mt-2 inline-flex min-h-12 items-center font-semibold text-blue-800 underline"
+      >
+        Change password
+      </Link>
     </>
   );
 }

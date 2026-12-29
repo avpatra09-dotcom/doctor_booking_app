@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { cookies } from "next/headers";
 import { getSessionSupabase } from "@/lib/supabase-session";
+import { AFTER_AUTH_COOKIE } from "@/lib/staff-auth";
 
-// The email sign-in link lands here with ?code=...; swap it for a session cookie.
+// Emailed links (password reset) land here with ?code=...; swap it for a session cookie.
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");
   const failed = new URL("/staff/login?error=link", request.url);
@@ -10,8 +12,13 @@ export async function GET(request: NextRequest) {
   const supabase = await getSessionSupabase();
   const { error } = await supabase.auth.exchangeCodeForSession(code);
   if (error) {
-    console.error("staff sign-in link failed", error.status, error.code);
+    console.error("staff email link failed", error.status, error.code);
     return NextResponse.redirect(failed);
   }
-  return NextResponse.redirect(new URL("/staff", request.url));
+
+  const cookieStore = await cookies();
+  const after = cookieStore.get(AFTER_AUTH_COOKIE)?.value;
+  cookieStore.delete({ name: AFTER_AUTH_COOKIE, path: "/staff" });
+  const dest = after === "set-password" ? "/staff/set-password" : "/staff";
+  return NextResponse.redirect(new URL(dest, request.url));
 }

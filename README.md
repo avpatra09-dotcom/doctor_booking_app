@@ -12,13 +12,15 @@ Next.js + Supabase, deployed on Vercel. Project rules are in `CLAUDE.md`.
 
 ## Staff queue (`/staff`)
 
-Staff sign in with an emailed link and see today's bookings, marking each Arrived / Done / No-show.
+Staff sign in with email + password and see any day's bookings (Prev / Next / Today / calendar),
+marking each Arrived / Done / No-show. "Forgot password?" emails a reset link.
 
 1. In SQL Editor, run `supabase/migrations/0002_staff_queue.sql`.
 2. Add `SUPABASE_PUBLISHABLE_KEY` to `.env.local`.
 3. Authentication → URL Configuration: set Site URL, and add `<site>/staff/auth/callback` to Redirect URLs
+   (used by password-reset emails)
    (for local dev: `http://localhost:3000/staff/auth/callback`).
-4. For each staff member: Authentication → Users → Add user (auto-confirm), then
+4. For each staff member: Authentication → Users → Add user (set a password, auto-confirm), then
    `insert into public.staff (email) values ('their@email');`
 
 Access is enforced by Row Level Security: only emails in `staff` can read bookings, and they can change only

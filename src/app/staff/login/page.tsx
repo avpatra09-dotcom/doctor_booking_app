@@ -8,7 +8,7 @@ export default function StaffLoginPage({ searchParams }: PageProps<"/staff/login
   return (
     <>
       <h1 className="text-3xl font-bold">Staff sign in</h1>
-      <p className="mt-1 text-slate-700">We&apos;ll email you a link. No password needed.</p>
+      <p className="mt-1 text-slate-700">Use your staff email and password.</p>
       <Suspense fallback={<LoginForm linkFailed={false} />}>
         <LoginWithParams searchParams={searchParams} />
       </Suspense>
