@@ -11,7 +11,9 @@ import {
   isSlotInPast,
   isValidPhone,
   isValidSlotTime,
+  nextOpenDay,
   nextOpenDays,
+  previousOpenDay,
   normalizePhone,
   todayInClinic,
 } from "./slots";
@@ -98,6 +100,17 @@ describe("phone", () => {
     expect(isValidPhone("9876543210")).toBe(true);
     expect(isValidPhone("12345")).toBe(false);
     expect(isValidPhone("98765abcde")).toBe(false);
+  });
+});
+
+describe("previousOpenDay / nextOpenDay", () => {
+  it("skips Sunday in both directions", () => {
+    expect(nextOpenDay("2026-12-26")).toBe("2026-12-28"); // Sat -> Mon
+    expect(previousOpenDay("2026-12-28")).toBe("2026-12-26"); // Mon -> Sat
+  });
+  it("moves one day on normal days, across months", () => {
+    expect(nextOpenDay("2026-12-31")).toBe("2027-01-01");
+    expect(previousOpenDay("2027-01-01")).toBe("2026-12-31");
   });
 });
 

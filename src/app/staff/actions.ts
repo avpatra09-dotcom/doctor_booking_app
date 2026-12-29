@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { getSessionSupabase } from "@/lib/supabase-session";
+import { todayInClinic } from "@/lib/slots";
 
 const STATUSES = ["booked", "arrived", "done", "no_show"] as const;
 type Status = (typeof STATUSES)[number];
@@ -19,7 +20,9 @@ export async function setStatus(formData: FormData): Promise<void> {
   const { error } = await supabase
     .from("bookings")
     .update({ status, status_updated_at: new Date().toISOString() })
-    .eq("id", id);
+    .eq("id", id)
+    // No marking future appointments: only today or earlier (clinic time).
+    .lte("slot_date", todayInClinic(new Date()));
   if (error) console.error("setStatus failed", error.code, error.message);
 
   refresh();

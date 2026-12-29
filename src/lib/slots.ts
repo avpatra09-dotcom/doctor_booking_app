@@ -165,6 +165,20 @@ export function formatTime(time: string): string {
   return `${h12}:${m} ${suffix}`;
 }
 
+/** The open day (Mon–Sat) before this date. */
+export function previousOpenDay(date: string): string {
+  let d = addDays(date, -1);
+  while (isSunday(d)) d = addDays(d, -1);
+  return d;
+}
+
+/** The open day (Mon–Sat) after this date. */
+export function nextOpenDay(date: string): string {
+  let d = addDays(date, 1);
+  while (isSunday(d)) d = addDays(d, 1);
+  return d;
+}
+
 /** Split slot times into morning (before 12:00) and afternoon. */
 export function groupSlots(times: string[]): { morning: string[]; afternoon: string[] } {
   return {
