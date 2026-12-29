@@ -1,9 +1,9 @@
 "use server";
 
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { getSessionSupabase } from "@/lib/supabase-session";
-import { AFTER_AUTH_COOKIE } from "@/lib/staff-auth";
+import { createClient } from "@supabase/supabase-js";
+import { getSessionSupabase, sessionEnv } from "@/lib/supabase-session";
 
 export type SignInState = {
   status: "idle" | "invalid" | "wrong-credentials" | "rate-limited" | "error";
@@ -46,18 +46,14 @@ export async function sendPasswordReset(_prev: ResetState, formData: FormData): 
   const origin =
     h.get("origin") ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
 
-  // After the emailed link is exchanged for a session, go to "set a new password".
-  (await cookies()).set(AFTER_AUTH_COOKIE, "set-password", {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: origin.startsWith("https://"),
-    path: "/staff",
-    maxAge: 60 * 60,
+  // Not tied to this browser (no PKCE), so the emailed link works on any device.
+  // The email template builds: {{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery
+  const { url, key } = sessionEnv();
+  const supabase = createClient(url, key, {
+    auth: { flowType: "implicit", persistSession: false, autoRefreshToken: false },
   });
-
-  const supabase = await getSessionSupabase();
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${origin}/staff/auth/callback`,
+    redirectTo: `${origin}/staff/reset`,
   });
   if (error) {
     if (error.status === 429) return { status: "rate-limited", email };

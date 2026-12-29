@@ -11,16 +11,16 @@ const primaryButton =
 const linkButton =
   "flex min-h-12 w-full items-center justify-center rounded-xl text-lg font-semibold text-blue-800 underline active:bg-slate-100";
 
-export function LoginForm({ linkFailed }: { linkFailed: boolean }) {
-  const [mode, setMode] = useState<"sign-in" | "reset">("sign-in");
+export function LoginForm({ startInReset }: { startInReset: boolean }) {
+  const [mode, setMode] = useState<"sign-in" | "reset">(startInReset ? "reset" : "sign-in");
   return mode === "sign-in" ? (
-    <SignInForm linkFailed={linkFailed} onForgot={() => setMode("reset")} />
+    <SignInForm onForgot={() => setMode("reset")} />
   ) : (
     <ResetForm onBack={() => setMode("sign-in")} />
   );
 }
 
-function SignInForm({ linkFailed, onForgot }: { linkFailed: boolean; onForgot: () => void }) {
+function SignInForm({ onForgot }: { onForgot: () => void }) {
   const [state, action, pending] = useActionState(signIn, { status: "idle" } as SignInState);
 
   const message =
@@ -32,9 +32,7 @@ function SignInForm({ linkFailed, onForgot }: { linkFailed: boolean; onForgot: (
           ? "Too many attempts. Please wait a few minutes and try again."
           : state.status === "error"
             ? "Something went wrong. Please try again."
-            : linkFailed
-              ? "That reset link didn't work or has expired. Please ask for a new one."
-              : null;
+            : null;
 
   return (
     <form action={action} className="mt-6 space-y-5">
@@ -83,8 +81,8 @@ function ResetForm({ onBack }: { onBack: () => void }) {
         <div role="status" className="rounded-2xl bg-green-50 p-4 text-green-900 ring-1 ring-green-300">
           <p className="font-semibold">Check your email</p>
           <p className="mt-1">
-            If {state.email} is a staff account, a link to set a new password is on its way. Open it on
-            this same phone or computer.
+            If {state.email} is a staff account, a link to set a new password is on its way. You can
+            open it on any phone or computer.
           </p>
         </div>
         <button type="button" onClick={onBack} className={linkButton}>

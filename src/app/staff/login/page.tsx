@@ -9,7 +9,7 @@ export default function StaffLoginPage({ searchParams }: PageProps<"/staff/login
     <>
       <h1 className="text-3xl font-bold">Staff sign in</h1>
       <p className="mt-1 text-slate-700">Use your staff email and password.</p>
-      <Suspense fallback={<LoginForm linkFailed={false} />}>
+      <Suspense fallback={<LoginForm startInReset={false} />}>
         <LoginWithParams searchParams={searchParams} />
       </Suspense>
     </>
@@ -18,5 +18,5 @@ export default function StaffLoginPage({ searchParams }: PageProps<"/staff/login
 
 async function LoginWithParams({ searchParams }: Pick<PageProps<"/staff/login">, "searchParams">) {
   const params = await searchParams;
-  return <LoginForm linkFailed={params.error === "link"} />;
+  return <LoginForm startInReset={params.forgot === "1"} />;
 }

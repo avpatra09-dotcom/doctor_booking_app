@@ -29,7 +29,7 @@ export async function proxy(request: NextRequest) {
 
   const { data } = await supabase.auth.getClaims();
   const path = request.nextUrl.pathname;
-  const isPublicStaffPath = path.startsWith("/staff/login") || path.startsWith("/staff/auth");
+  const isPublicStaffPath = path.startsWith("/staff/login") || path.startsWith("/staff/reset");
 
   if (!data?.claims && !isPublicStaffPath) {
     const login = request.nextUrl.clone();
